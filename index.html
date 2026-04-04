@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Netflix Clone</title>
+  <meta name="description" content="A lightweight Netflix-style clone with rows, carousels, and a trailer modal. No backend required." />
+  <style>
+    :root {
+      --bg: #141414;
+      --bg-2: #0b0b0b;
+      --text: #e5e5e5;
+      --muted: #b3b3b3;
+      --accent: #e50914;
+      --accent-2: #f40612;
+      --card: #181818;
+    }
+    /* Reset */
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, Noto Sans, "Apple Color Emoji", "Segoe UI Emoji";
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    /* Top Nav */
+    .nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.8), rgba(0,0,0,0));
+      z-index: 50;
+      transition: background 300ms ease;
+    }
+    .nav.scrolled { background: rgba(0,0,0,0.75); }
+    .logo { font-weight: 800; color: var(--accent); letter-spacing: 1px; font-size: 1.5rem; }
+    .nav-links { display: none; gap: 18px; margin-left: 24px; }
+    .nav-right { display: flex; align-items: center; gap: 16px; }
+    .nav .search {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--text);
+      height: 34px;
+      border-radius: 4px;
+      padding: 0 10px;
+      width: 180px;
+    }
+    .avatar { width: 32px; height: 32px; border-radius: 4px; background: #444; display: inline-block; }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      height: 72vh;
+      min-height: 420px;
+      background-position: center;
+      background-size: cover;
+      display: flex;
+      align-items: flex-end;
+      color: white;
+      isolation: isolate;
+    }
+    .hero::after {
+      content: "";
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.0) 40%, rgba(0,0,0,0.65) 100%);
+      z-index: -1;
+    }
+    .hero-content {
+      padding: 0 24px 32px;
+      max-width: 840px;
+    }
+    .hero-title { font-size: clamp(2rem, 4vw + 1rem, 3.5rem); margin: 0 0 12px; }
+    .hero-overview { color: var(--text); opacity: 0.9; line-height: 1.45; max-width: 80ch; margin-bottom: 18px; }
+    .hero-tags { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; color: var(--muted); font-size: 0.95rem; }
+    .btns { display: flex; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.9); color: #000;
+      border: none; border-radius: 4px; padding: 10px 16px; font-weight: 600; cursor: pointer;
+      transition: transform 120ms ease, background 200ms ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn.secondary { background: rgba(109,109,110,0.7); color: white; }
+    .btn.accent { background: var(--accent); color: white; }
+
+    main { margin-top: -64px; }
+
+    /* Rows */
+    .rows { position: relative; z-index: 1; }
+    .row { margin-top: 10px; }
+    .row-title { font-size: 1.2rem; font-weight: 700; margin: 18px 24px 10px; }
+    .row-wrap { position: relative; }
+    .scroller {
+      display: grid; grid-auto-flow: column; grid-auto-columns: minmax(140px, 1fr);
+      gap: 8px; overflow-x: auto; padding: 0 48px 10px; scroll-behavior: smooth; scroll-snap-type: x mandatory;
+    }
+    .scroller::-webkit-scrollbar { height: 8px; }
+    .scroller::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+
+    .card {
+      position: relative; aspect-ratio: 2/3; background: var(--card); border-radius: 6px; overflow: hidden;
+      cursor: pointer; scroll-snap-align: start; box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+      transition: transform 150ms ease, box-shadow 150ms ease;
+    }
+    .card:hover { transform: scale(1.06); box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
+    .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .card .meta { position: absolute; inset: auto 0 0 0; padding: 8px; background: linear-gradient(180deg, transparent, rgba(0,0,0,0.7)); font-size: 0.85rem; }
+
+    .arrow {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 40px; height: 40px; border-radius: 999px; border: none; cursor: pointer;
+      display: grid; place-items: center; color: white; background: rgba(0,0,0,0.5);
+      z-index: 2; backdrop-filter: blur(2px); transition: background 150ms ease;
+    }
+    .arrow:hover { background: rgba(0,0,0,0.75); }
+    .arrow.left { left: 4px; }
+    .arrow.right { right: 4px; }
+
+    /* Modal */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      width: min(900px, 100%);
+      background: #111; border-radius: 10px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+    }
+    .modal-header { position: relative; }
+    .modal-media { width: 100%; aspect-ratio: 16/9; background: #000; display: block; }
+    .close-btn {
+      position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: none; border-radius: 999px; background: rgba(0,0,0,0.6); color: white; cursor: pointer; display: grid; place-items: center; font-size: 18px;
+    }
+    .modal-body { padding: 16px; display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .modal-title { margin: 0; font-size: 1.2rem; }
+    .modal-overview { color: var(--muted); line-height: 1.5; }
+    .modal-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* Footer */
+    footer { color: var(--muted); padding: 40px 24px 24px; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,0.6)); }
+    .footer-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .footer-links a { color: var(--muted); }
+
+    /* Responsive */
+    @media (min-width: 900px) {
+      .nav { padding: 0 40px; }
+      .nav-links { display: flex; }
+      .scroller { grid-auto-columns: 180px; gap: 10px; }
+      .hero { height: 80vh; }
+      .modal-body { grid-template-columns: 2fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav" id="nav">
+    <div style="display:flex; align-items:center; gap: 18px;">
+      <div class="logo" aria-label="Netflix Home">NETFLIX</div>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#">Home</a>
+        <a href="#">TV Shows</a>
+        <a href="#">Movies</a>
+        <a href="#">New & Popular</a>
+        <a href="#">My List</a>
+      </nav>
+    </div>
+    <div class="nav-right">
+      <input class="search" id="search" placeholder="Search" aria-label="Search" />
+      <span style="color:#999">Kids</span>
+      <span style="font-size:20px">🔔</span>
+      <span class="avatar" aria-hidden="true"></span>
+    </div>
+  </header>
+
+  <section class="hero" id="hero">
+    <div class="hero-content">
+      <h1 class="hero-title" id="heroTitle">Featured Title</h1>
+      <div class="hero-tags" id="heroTags">Ultra HD • 13+ • Sci‑Fi</div>
+      <p class="hero-overview" id="heroOverview">An epic journey unfolds across distant worlds. Experience adventure, friendship, and the ultimate battle between light and darkness.</p>
+      <div class="btns">
+        <button class="btn accent" id="heroPlay">▶ Play</button>
+        <button class="btn secondary" id="heroInfo">ℹ More Info</button>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <div class="rows" id="rows"></div>
+  </main>
+
+  <div class="modal-overlay" id="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <iframe id="player" class="modal-media" title="Trailer" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+        <button class="close-btn" id="modalClose" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <h3 class="modal-title" id="modalTitle">Title</h3>
+          <p class="modal-overview" id="modalOverview">Overview</p>
+        </div>
+        <div>
+          <div class="modal-actions">
+            <button class="btn accent" id="modalPlay">▶ Play</button>
+            <button class="btn secondary" id="modalAdd">＋ My List</button>
+            <button class="btn secondary" id="modalLike">👍 Like</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-links">
+      <a href="#">Audio and Subtitles</a>
+      <a href="#">Help Center</a>
+      <a href="#">Gift Cards</a>
+      <a href="#">Media Center</a>
+      <a href="#">Investor Relations</a>
+      <a href="#">Jobs</a>
+      <a href="#">Terms of Use</a>
+      <a href="#">Privacy</a>
+      <a href="#">Legal Notices</a>
+      <a href="#">Cookie Preferences</a>
+      <a href="#">Corporate Information</a>
+      <a href="#">Contact Us</a>
+    </div>
+    <div>© 2025 Netflix Clone – Educational use only.</div>
+  </footer>
+
+  <script>
+    // ---- Data Generation (placeholder content) ----
+    const categorySpecs = [
+      { title: 'Trending Now', key: 'trend', rows: 18 },
+      { title: 'Popular on Netflix', key: 'popular', rows: 18 },
+      { title: 'Top Rated', key: 'top', rows: 18 },
+      { title: 'Action & Adventure', key: 'action', rows: 18 },
+      { title: 'Comedies', key: 'comedy', rows: 18 },
+      { title: 'Documentaries', key: 'doc', rows: 18 },
+    ];
+
+    function makeItem(seed, idx) {
+      const id = `${seed}-${idx}`;
+      const title = niceTitle(seed) + ' ' + (idx+1);
+      const overview = lorem();
+      // Portrait poster using Picsum with a deterministic seed
+      const poster = `https://picsum.photos/seed/${encodeURIComponent(id)}/500/750`;
+      // Backdrop landscape
+      const backdrop = `https://picsum.photos/seed/${encodeURIComponent(id + '-back')}/1280/720`;
+      // A default trailer ID (YouTube) – replace with per-item if desired
+      const trailer = demoTrailerId(idx);
+      const tags = randomTags();
+      return { id, title, overview, poster, backdrop, trailer, tags };
+    }
+
+    function makeCategory(spec) {
+      return {
+        title: spec.title,
+        items: Array.from({ length: spec.rows }, (_, i) => makeItem(spec.key, i))
+      }
+    }
+
+    const data = categorySpecs.map(makeCategory);
+
+    function niceTitle(key) {
+      const map = {
+        trend: 'Trending Title',
+        popular: 'Popular Pick',
+        top: 'Top Rated',
+        action: 'Action Saga',
+        comedy: 'Comedy Feature',
+        doc: 'Documentary'
+      };
+      return map[key] || 'Feature';
+    }
+
+    function lorem() {
+      const texts = [
+        'In a world where choices define destiny, one hero stands against the impossible.',
+        'A heartfelt story about friendship, courage, and the power of hope.',
+        'An edge-of-your-seat thriller that redefines suspense and intrigue.',
+        'Across galaxies and beyond time, a fight for survival begins.',
+        'Laugh-out-loud moments collide with a deeply moving journey.'
+      ];
+      return texts[Math.floor(Math.random() * texts.length)];
+    }
+
+    function demoTrailerId(i) {
+      // A small pool of public YouTube trailer IDs
+      const ids = [
+        't433PEQGErc', // Inception
+        'EXeTwQWrcwY', // The Dark Knight
+        '6ZfuNTqbHE8', // Avengers: Infinity War
+        'YoHD9XEInc0', // Inception alt
+        'TcMBFSGVi1c', // Endgame
+        '8ugaeA-nMTc', // Generic
+      ];
+      return ids[i % ids.length];
+    }
+
+    function randomTags() {
+      const qualities = ['HD', 'Ultra HD', 'Dolby Vision'];
+      const ages = ['13+', '16+', '18+'];
+      const genres = ['Sci‑Fi', 'Drama', 'Comedy', 'Action', 'Thriller'];
+      return [
+        qualities[Math.floor(Math.random()*qualities.length)],
+        ages[Math.floor(Math.random()*ages.length)],
+        genres[Math.floor(Math.random()*genres.length)],
+      ];
+    }
+
+    // ---- DOM Builders ----
+    const rowsEl = document.getElementById('rows');
+    const heroEl = document.getElementById('hero');
+    const heroTitleEl = document.getElementById('heroTitle');
+    const heroOverviewEl = document.getElementById('heroOverview');
+    const heroTagsEl = document.getElementById('heroTags');
+
+    function buildRows(categories) {
+      rowsEl.innerHTML = '';
+      categories.forEach((cat, rowIdx) => {
+        const row = document.createElement('section');
+        row.className = 'row';
+
+        const title = document.createElement('div');
+        title.className = 'row-title';
+        title.textContent = cat.title;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'row-wrap';
+
+        const left = document.createElement('button');
+        left.className = 'arrow left';
+        left.setAttribute('aria-label', 'Scroll left');
+        left.innerHTML = '⟨';
+
+        const right = document.createElement('button');
+        right.className = 'arrow right';
+        right.setAttribute('aria-label', 'Scroll right');
+        right.innerHTML = '⟩';
+
+        const scroller = document.createElement('div');
+        scroller.className = 'scroller';
+        scroller.id = `row-${rowIdx}`;
+
+        cat.items.forEach(item => {
+          const card = document.createElement('article');
+          card.className = 'card';
+          card.tabIndex = 0;
+          card.dataset.id = item.id;
+          card.dataset.title = item.title;
+          card.dataset.overview = item.overview;
+          card.dataset.trailer = item.trailer;
+          card.dataset.backdrop = item.backdrop;
+
+          const img = document.createElement('img');
+          img.loading = 'lazy';
+          img.src = item.poster;
+          img.alt = item.title;
+
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          meta.textContent = item.title;
+
+          card.append(img, meta);
+          scroller.appendChild(card);
+        });
+
+        // Scroll logic
+        left.addEventListener('click', () => scrollByAmount(scroller, -1));
+        right.addEventListener('click', () => scrollByAmount(scroller, 1));
+
+        wrap.append(left, scroller, right);
+        row.append(title, wrap);
+        rowsEl.appendChild(row);
+      });
+    }
+
+    function scrollByAmount(scroller, direction) {
+      const amount = scroller.clientWidth * 0.9 * direction;
+      scroller.scrollBy({ left: amount, behavior: 'smooth' });
+    }
+
+    function pickFeatured(categories) {
+      const list = categories.flatMap(c => c.items);
+      return list[Math.floor(Math.random() * list.length)];
+    }
+
+    function setHero(item) {
+      heroEl.style.backgroundImage = `url(${item.backdrop})`;
+      heroTitleEl.textContent = item.title;
+      heroOverviewEl.textContent = item.overview;
+      heroTagsEl.textContent = `${item.tags.join(' • ')}`;
+      heroEl.dataset.trailer = item.trailer;
+      heroEl.dataset.title = item.title;
+      heroEl.dataset.overview = item.overview;
+      heroEl.dataset.backdrop = item.backdrop;
+    }
+
+    // ---- Modal ----
+    const modal = document.getElementById('modal');
+    const player = document.getElementById('player');
+    const modalClose = document.getElementById('modalClose');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalOverview = document.getElementById('modalOverview');
+    const modalPlay = document.getElementById('modalPlay');
+
+    function openModal(item) {
+      modal.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      modalTitle.textContent = item.title;
+      modalOverview.textContent = item.overview;
+      modal.dataset.trailer = item.trailer;
+      // Lazy set player when play is pressed or open auto-play from hero button
+      stopVideo();
+    }
+
+    function closeModal() {
+      modal.classList.remove('open');
+      document.body.style.overflow = '';
+      stopVideo();
+    }
+
+    function playTrailer(id) {
+      const params = new URLSearchParams({ autoplay: '1', rel: '0', modestbranding: '1' });
+      player.src = `https://www.youtube.com/embed/${id}?${params.toString()}`;
+    }
+
+    function stopVideo() {
+      player.src = '';
+    }
+
+    modalClose.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.classList.contains('open')) closeModal(); });
+    modalPlay.addEventListener('click', () => {
+      const id = modal.dataset.trailer;
+      if (id) playTrailer(id);
+    });
+
+    // ---- Search ----
+    const search = document.getElementById('search');
+    search.addEventListener('input', () => {
+      const q = search.value.trim().toLowerCase();
+      if (!q) { buildRows(data); attachCardHandlers(); return; }
+      const filtered = data.map(cat => ({
+        title: cat.title,
+        items: cat.items.filter(i => i.title.toLowerCase().includes(q))
+      }));
+      buildRows(filtered);
+      attachCardHandlers();
+    });
+
+    // ---- Card interactions ----
+    function attachCardHandlers() {
+      document.querySelectorAll('.card').forEach(card => {
+        const item = () => ({
+          id: card.dataset.id,
+          title: card.dataset.title,
+          overview: card.dataset.overview,
+          trailer: card.dataset.trailer,
+          backdrop: card.dataset.backdrop,
+        });
+        card.addEventListener('click', () => openModal(item()));
+        card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openModal(item()); } });
+      });
+    }
+
+    // ---- Hero buttons ----
+    document.getElementById('heroPlay').addEventListener('click', () => {
+      const item = {
+        title: heroEl.dataset.title,
+        overview: heroEl.dataset.overview,
+        trailer: heroEl.dataset.trailer,
+        backdrop: heroEl.dataset.backdrop,
+      };
+      openModal(item);
+      playTrailer(item.trailer);
+    });
+    document.getElementById('heroInfo').addEventListener('click', () => {
+      const item = {
+        title: heroEl.dataset.title,
+        overview: heroEl.dataset.overview,
+        trailer: heroEl.dataset.trailer,
+        backdrop: heroEl.dataset.backdrop,
+      };
+      openModal(item);
+    });
+
+    // ---- Scroll header effect ----
+    const nav = document.getElementById('nav');
+    document.addEventListener('scroll', () => {
+      nav.classList.toggle('scrolled', window.scrollY > 10);
+    });
+
+    // ---- Init ----
+    (function init() {
+      buildRows(data);
+      attachCardHandlers();
+      const featured = pickFeatured(data);
+      setHero(featured);
+    })();
+  </script>
+</body>
+</html>
